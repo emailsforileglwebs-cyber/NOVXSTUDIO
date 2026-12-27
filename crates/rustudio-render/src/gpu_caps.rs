@@ -242,19 +242,7 @@ pub fn parse_meminfo_total_bytes(meminfo: &str) -> Option<u64> {
 
 /// Total device RAM in bytes on Android (read once from `/proc/meminfo`).
 pub fn android_total_ram_bytes() -> Option<u64> {
-    #[cfg(target_os = "android")]
-    {
-        static TOTAL: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-        *TOTAL.get_or_init(|| {
-            std::fs::read_to_string("/proc/meminfo")
-                .ok()
-                .and_then(|s| parse_meminfo_total_bytes(&s))
-        })
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        None
-    }
+    rustudio_core::platform::android_total_ram_bytes()
 }
 
 // A 32-bit process has at most 4 GiB of address space even on a large phone.

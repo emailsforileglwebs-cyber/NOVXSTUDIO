@@ -86,7 +86,7 @@ impl Control {
                         if tx.send((line.trim().to_string(), reply_tx)).is_err() {
                             return;
                         }
-                        let reply = reply_rx.recv().unwrap_or_else(|_| "error rustudio closed".into());
+                        let reply = reply_rx.recv().unwrap_or_else(|_| "error NOVXSTUDIO closed".into());
                         if writeln!(out, "{reply}").is_err() {
                             return;
                         }

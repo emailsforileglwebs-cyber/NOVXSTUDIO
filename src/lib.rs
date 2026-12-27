@@ -208,7 +208,7 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
   --play-host IP:PORT --play-invite FILE
                        host a private network Play session and create a new invite
   --play-connect IP:PORT --play-invite FILE
-                       join a trusted Rustudio host with its private invite
+                       join a trusted NOVXSTUDIO host with its private invite
   --play-only          --no-ui --play
   --playtest-only P    open place P straight into Play Solo in one window with
                        only the game view (no editor UI); the run ends on Leave
@@ -489,7 +489,7 @@ fn rerun_headless() -> Option<i32> {
     let code = match (inner, status.code()) {
         (Some(0), _) => 0,
         (Some(c), _) if c > 128 => {
-            eprintln!("rustudio: the test run was killed by signal {} (inside the headless gamescope)", c - 128);
+            eprintln!("NOVXSTUDIO: the test run was killed by signal {} (inside the headless gamescope)", c - 128);
             c
         }
         (Some(c), _) => c,
@@ -501,7 +501,7 @@ fn rerun_headless() -> Option<i32> {
             1
         }
         (None, None) => {
-            eprintln!("rustudio: the headless gamescope was killed by a signal before the test run finished");
+            eprintln!("NOVXSTUDIO: the headless gamescope was killed by a signal before the test run finished");
             1
         }
     };
@@ -643,7 +643,7 @@ pub fn run() -> eframe::Result<()> {
         std::env::consts::ARCH,
     );
     log::info!(
-        "Rustudio {} ({}) on {}/{}",
+        "NOVXSTUDIO {} ({}) on {}/{}",
         env!("CARGO_PKG_VERSION"),
         option_env!("RUSTUDIO_GIT_SHA")
             .or(option_env!("RUSTUDIO_GIT"))
@@ -1517,8 +1517,8 @@ pub fn run() -> eframe::Result<()> {
     };
     // A playtest window is named for its place; everything else is "rustudio".
     let title = match (&open, playtest_only) {
-        (Some(p), true) => p.file_stem().map_or_else(|| "rustudio".to_string(), |s| s.to_string_lossy().into_owned()),
-        _ => "rustudio".to_string(),
+        (Some(p), true) => p.file_stem().map_or_else(|| "NOVXSTUDIO".to_string(), |s| s.to_string_lossy().into_owned()),
+        _ => "NOVXSTUDIO".to_string(),
     };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(title)
@@ -1627,6 +1627,6 @@ pub(crate) fn drain_render_thread() {
     let _ = std::panic::catch_unwind(rustudio_render::render_thread::wait);
     let limit = std::time::Duration::from_secs_f32(rustudio_core::mech::GPU_WORKER_EXIT_WAIT_S);
     if !rustudio_render::render_thread::quiesce(limit) {
-        eprintln!("rustudio: a GPU worker was still busy at exit");
+        eprintln!("NOVXSTUDIO: a GPU worker was still busy at exit");
     }
 }

@@ -370,7 +370,7 @@ fn post_report_batches(url: &str, report: &str) -> Result<(), String> {
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(15)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("NOVXSTUDIO/", env!("CARGO_PKG_VERSION")))
         .http_status_as_error(false)
         .build()
         .into();
@@ -581,9 +581,9 @@ impl DebugReportDialog {
         }
         let count = self.unseen_crashes.len();
         let label = if count == 1 {
-            "Rustudio crashed in the previous session."
+            "NOVXSTUDIO crashed in the previous session."
         } else {
-            "Rustudio crashed in a previous session."
+            "NOVXSTUDIO crashed in a previous session."
         };
         egui::Area::new(egui::Id::new("rustudio_crash_notice"))
             .anchor(Align2::RIGHT_TOP, Vec2::new(-12.0, 56.0))
@@ -894,7 +894,7 @@ impl DebugReportDialog {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let sid = core_log::generate_report_id(&self.tag);
                     let payload = build_desktop_report(&sid, &self.note, output, crash_opt);
-                    let default_name = format!("rustudio-debug-{sid}.txt");
+                    let default_name = format!("NOVXSTUDIO-debug-{sid}.txt");
                     let dialog = rfd::AsyncFileDialog::new()
                         .add_filter("Text report", &["txt", "log"])
                         .set_file_name(default_name);
@@ -927,7 +927,7 @@ impl DebugReportDialog {
                         core_log::generate_report_id(&self.tag)
                     };
                     let payload = build_desktop_report(&sid, &self.note, output, crash_opt);
-                    crate::android_bridge::share_text(&format!("Rustudio Debug Report ({sid})"), &payload);
+                    crate::android_bridge::share_text(&format!("NOVXSTUDIO Debug Report ({sid})"), &payload);
                     copied_feedback = Some(format!("Opened share sheet ({} bytes)", payload.len()));
                 }
 

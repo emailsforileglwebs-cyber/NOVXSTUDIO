@@ -1,225 +1,137 @@
 <p align="center">
-  <img src="assets/icons/rustudio-256.png" width="128" alt="rustudio icon">
+  <img src="assets/icons/rustudio-256.png" width="128" alt="NOVXSTUDIO icon">
 </p>
 
-<h1 align="center">rustudio</h1>
+<h1 align="center">NOVXSTUDIO</h1>
 
-<p align="center">
-  <a href="https://web.rustudio.org"><img src="https://img.shields.io/badge/Web-web.rustudio.org-26bdfd?logo=webassembly&logoColor=white" alt="Open Rustudio Web"></a>
-  <a href="https://web.rustudio.org/mobile"><img src="https://img.shields.io/badge/Mobile-Android%20%26%20iOS-3DDC84?logo=android&logoColor=white" alt="Download Rustudio for Android and iOS"></a>
-  <a href="https://discord.gg/pdVZpADpWr"><img src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Join the rustudio Discord"></a>
-  <a href="https://ko-fi.com/beebit"><img src="https://img.shields.io/badge/Ko--fi-support%20rustudio-FF5E5B?logo=ko-fi&logoColor=white" alt="Support rustudio on Ko-fi"></a>
-</p>
+**NOVXSTUDIO** is a fork of [Rustudio](https://github.com/rustudio-org/rustudio) — a native Roblox Studio editor written in Rust — focused on running well on low-end Android phones and tablets.
 
-**A native Linux, Windows, macOS, Android, iOS & Web Roblox Studio, written in Rust.** Open, edit and save
-Roblox places, press Play and run them with real Luau, physics, characters
-and GUIs, without Wine.
+It opens, edits and saves Roblox places, presses Play with real Luau, physics, characters and GUIs, and keeps the same GPL-3.0 license and copyright attribution as the upstream project.
 
-> **Official repository:** [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio) is the only official source and release page for rustudio. Official mobile builds (Android & iOS) are also linked from [web.rustudio.org/mobile](https://web.rustudio.org/mobile), and the browser build runs at [web.rustudio.org](https://web.rustudio.org). Forks and redistributed builds must comply with the [GPL-3.0 license](LICENSE), preserve copyright attribution, and state any modifications.
+> **Fork repository and releases:** [github.com/emailsforileglwebs-cyber/NOVXSTUDIO](https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO)
+> **Android APK downloads:** [NOVXSTUDIO Releases](https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases)
+> Upstream Rustudio remains at [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio); upstream desktop/web/iOS builds and documentation are not modified or endorsed by this fork.
 
-![Editing a place in rustudio](docs/images/editor.png)
+## What's new in NOVXSTUDIO
 
-![Playing a test place in rustudio](docs/images/play-mode.png)
+### Low-end Android optimizations
 
-![The rustudio home screen](docs/images/home.png)
+This fork targets budget Android hardware (2–4 GB RAM, 32-bit processes, weak GPUs and high-refresh displays) with conservative defaults and less per-frame overhead:
 
-> This project is still early, so please please help!! Contributions are super welcome. Come hang out, ask for help or report bugs on the [Discord](https://discord.gg/pdVZpADpWr), or support development on [Ko-fi](https://ko-fi.com/beebit).
+- **Cached Android memory checks:** total RAM (`/proc/meminfo` `MemTotal`) is read once and reused, low-RAM classification is a cached device-capability check, and the combined Java + `/proc/meminfo` low-memory probe is cached for 2 seconds instead of running several times per frame. The CoreScripts path reuses the same classification instead of parsing `/proc/meminfo` again.
+- **Cached Android `ActivityManager.MemoryInfo`:** `RustudioActivity` caches Java memory info for 5 seconds and reuses it for `isLowMemory`, `getAvailableMemoryMb` and `onTrimMemory`.
+- **60 Hz display preference on low-RAM devices:** on low-RAM Android devices the activity selects the display mode with the same panel resolution closest to 60 Hz, avoiding the GPU cost of 90/120 Hz output while keeping resolution intact.
+- **Lower 3D resolution on weak hardware:** Android 3D DPR is capped at **1.0×** on ≤ 4 GB or 32-bit devices and **1.25×** on normal Android devices. Thermal caps are tightened to **1.25×** (Moderate), **1.0×** (Severe) and **0.85×** (Critical).
+- **Cheaper automatic quality:** Automatic quality on low-RAM Android caps at **L6** instead of L10, staying on the low-detail fast path with volumetric clouds disabled. Normal-RAM Android keeps L15; desktop keeps L21.
+- **Low-RAM Android manual defaults:** 3D resolution **75 %**, shading **Low**, shadows **Off**, grass **Off**, bloom **Off**, and **FIFO** presentation. Normal-RAM Android defaults use 100 % resolution, Medium shading, Reduced shadows, Reduced grass, bloom On and Mailbox presentation.
+- **Tighter particle overdraw budgets:** low-RAM Android uses a lower per-profile overdraw budget (`12 + 36 × t`, manual default **64**) to protect fill rate.
+- **GPU capability lookup deduplicated:** render quality uses the shared cached platform RAM helpers instead of maintaining a second Android RAM parser.
+
+### NOVXSTUDIO branding and updater
+
+- The visible editor UI, start page, About dialog, window titles, Android app label/notifications/files provider/clipboard, iOS display name and Web pages/messages now read **NOVXSTUDIO**.
+- Android APK outputs and release artifacts are named **`NOVXSTUDIO-<version>-<abi>.apk`** (for example `NOVXSTUDIO-0.12.0-arm64-v8a.apk`) instead of `rustudio-*.apk`.
+- The in-app updater now checks **NOVXSTUDIO's GitHub Releases** instead of the upstream Rustudio feed. Android updates only accept `NOVXSTUDIO-*.apk` assets matching the device ABI (with `-universal.apk` fallback where supported) and verify the download against the release's `SHA256SUMS`; an upstream Rustudio APK is never selected.
+- Internal compatibility names were deliberately kept: Android package `io.github.rippelz.rustudio`, `RustudioActivity`/`RustudioDocumentsProvider`/`KeepAliveService`, JNI symbols, persisted settings keys, plugin IDs, asset attributes, LAN discovery protocol identifiers and storage directories keep their existing names so upgrades retain data. LAN display names now use `NOVXSTUDIO - …` while still accepting the old `Rustudio - …` prefix.
+- The README and visible build/release naming were rewritten for NOVXSTUDIO.
 
 ## Features
 
-- **Editor:** Explorer, Properties, Output, Asset Manager, move/scale/rotate
-  tools, native 2D `ScreenGui` editing gizmos, Animation Editor (with Split
-  View), terrain brushes, pop-out panels, Command Palette, Auto-Recovery,
-  undo/redo, cross-platform Roblox Studio clipboard interop, and Studio's menus
-  and shortcuts.
-- **Script Editor:** syntax highlighting, Roblox Studio Code Assist
-  autocomplete (`Alt+\`), optional Vim mode, and a live Luau Bytecode &
-  Native CodeGen inspector.
-- **Mobile & Touch:** official native Android and iOS apps plus a touch-ready
-  Web UI, with a dedicated Mobile UI, Virtual Cursor (Box & Full-Screen
-  Trackpad modes), floating Virtual Keyboard, two-gizmo & pinch-to-scale touch
-  editing, and USB/Bluetooth keyboard and mouse support.
-- On Android and iOS, tap **Tab** next to **AI** to open Google. Tap the
-  address bar to enter another HTTPS site or **Home** to return to Google.
-  Switch to **Scripts** and back to **Tab** to continue on the same page.
-  Website sign-in is separate from your Rustudio account.
-- **Files & File Sync:** `.rbxl` / `.rbxlx` places, `.rbxm` / `.rbxmx` models,
-  FBX/OBJ import, Rojo/Argon-style project folders (`File > Save as Project Folder…`),
-  and live Rojo/Argon File Sync (including in Team Create sessions).
-- **Export** — Select one or more objects and choose **File > Export Model and Assets (.zip)**.
-  The ZIP contains `model.rbxm`, available media grouped by type, and a
-  `manifest.json` mapping properties to files or download errors. The model keeps
-  its original asset references. For individual files, right-click an instance
-  in Explorer and open **Save / Export**. Media stays in its original format.
-- **Play, Multi-Client & Server Authority:** Play / Run with separate server
-  and client, **Server & Clients** local multi-client playtesting (`0–8`
-  simulated players), **Server Authority** (60 Hz fixed simulation, client
-  prediction, rollback, and instance stitching), Device Simulator, remotes,
-  physics following Studio's solver, R15/R6 characters, sounds, tweens, 2D and
-  3D GUIs, and teleports between places of the same experience.
-- **Luau:** the real Luau VM with most of the engine API real games use
-  ([what's missing](docs/ENGINE-GAPS.md)).
-- **Rendering:** wgpu (Vulkan, Metal, DX12, OpenGL/GLES, WebGPU/WebGL2), with
-  lighting, cached local-light shadows, sky, atmosphere, Fire/Smoke/particles,
-  materials, meshes, and terrain tuned against Studio. ReShade FX effects run
-  over the 3D view in Edit and Play (Window > 3D > ReShade Effects; bring your
-  own `.fx` files; desktop with Vulkan, Metal or DX12).
-- **Plugins, Addons & Toolbox:** Studio plugins run in the editor (local or
-  from the Creator Store, with two-way Roblox cloud plugin sync and Web
-  support), a built-in [Addons & Themes](docs/EDITOR-THEMES.md) system (Studio Dark/Light, Catppuccin
-  Mocha, One Dark, Rosé Pine, Monokai, High Contrast, Retro 2013, Modern &
-  Classic Studio Icon packs, Modern Color Picker, and custom Luau/declarative
-  addons), and Toolbox search for the Creator Store and your inventory.
-- **Roblox account & Team Create:** open, save and publish places (including
-  sub-places), load assets and avatars, use DataStores, and join live Team
-  Create with two-way 3D comments (`AnnotationsService`, `C`).
-- **AI Assistant & MCP server:** built-in AI Assistant (Roblox Studio Assistant
-  and BYOK providers) that loads your own skills from
-  `rustudio/skills/<name>/SKILL.md` in your local data folder (on Linux
-  `~/.local/share`) the way Studio's Assistant does (turn each on or off, or
-  open the folder, from the Assistant's ⋯ menu), plus an MCP server so
-  external AI agents can read and edit an open place, run Luau, inspect
-  bytecode, capture profiles, upload assets, press Play and send input
-  (`rustudio mcp`).
-- **Profiler:** MicroProfiler window (`Ctrl+F6`), Pixel Path Inspector (GPU
-  passes, 3D ray stack, and 2D GUI inspection), and command-line captures
-  ([docs/PROFILING.md](docs/PROFILING.md)).
+- **Editor:** Explorer, Properties, Output, Asset Manager, move/scale/rotate tools, native 2D `ScreenGui` editing gizmos, Animation Editor, terrain brushes, pop-out panels, Command Palette, Auto-Recovery, undo/redo, cross-platform Studio clipboard interop, and Studio-style menus and shortcuts.
+- **Script Editor:** syntax highlighting, Roblox Studio Code Assist autocomplete, optional Vim mode, and a live Luau Bytecode & Native CodeGen inspector.
+- **Mobile & Touch:** native Android and iOS apps plus a touch-ready Web UI, with a dedicated Mobile UI, Virtual Cursor, Virtual Keyboard, touch editing and keyboard/mouse support.
+- **Files & File Sync:** `.rbxl`/`.rbxlx` places, `.rbxm`/`.rbxmx` models, FBX/OBJ import, project folders, and live Rojo/Argon File Sync.
+- **Play & Multiplayer:** Play/Run with real Luau, physics, characters and GUIs; Server & Clients local multi-client playtesting; Device Simulator; remotes, sounds, tweens and teleports.
+- **Rendering:** wgpu (Vulkan, Metal, DX12, OpenGL ES, WebGPU/WebGL2) with lighting, shadows, sky, atmosphere, particles, materials, meshes, terrain, and optional ReShade FX on desktop.
+- **Plugins, Addons & Toolbox:** Studio plugins (local or Creator Store), built-in themes and Luau/declarative addons, and Creator Store/inventory search.
+- **Roblox account & Team Create:** open, save and publish places, load assets and use Team Create where supported by the underlying Rustudio engine.
+- **AI Assistant & MCP server:** built-in Assistant and MCP server for external agents.
+- **Profiler:** MicroProfiler, Pixel Path Inspector and CLI captures.
 
 ## Install
 
-Download the latest build from the
-[releases page](https://github.com/rustudio-org/rustudio/releases) (or
-[web.rustudio.org/mobile](https://web.rustudio.org/mobile) for Android & iOS):
+### Android (9+)
 
-- **Linux (x86_64 & ARM64):** extract the archive for your architecture and run `./install.sh`. It installs
-  into `~/.local` and adds rustudio to your app launcher. Run it again from a
-  newer archive to upgrade; `./install.sh --uninstall` removes it.
-- **Windows (x64):** extract the ZIP and double-click `install.cmd` (no admin
-  rights needed), or run `rustudio.exe` directly as a portable copy.
-  `uninstall.cmd` in the install folder removes it.
-- **macOS 11+ (Apple Silicon and Intel):** unzip, move `rustudio.app` to
-  Applications, and the first time right-click it > **Open** (ad-hoc signed,
-  not notarized).
-- **Android (9+):** download the APK from
-  [web.rustudio.org/mobile](https://web.rustudio.org/mobile) or GitHub Releases
-  — `rustudio-*-arm64-v8a.apk` for most 64-bit phones and tablets
-  (`armeabi-v7a` for 32-bit ARM devices, `x86_64` for emulators/Chromebooks).
-  Future updates install in-app.
-- **iOS / iPadOS (16+):** download `rustudio-*-ios.ipa` (ad-hoc signed, no JIT
-  required) from [web.rustudio.org/mobile](https://web.rustudio.org/mobile) or
-  GitHub Releases and sideload it with SideStore, AltStore, Sideloadly, KSign,
-  or Feather.
-- **Web (desktop & mobile browsers):** try it at
-  [web.rustudio.org](https://web.rustudio.org), or download `rustudio-web.tar.gz`
-  and run `./start.sh` to self-host ([docs/WEB.md](docs/WEB.md)).
+Download the APK from [NOVXSTUDIO Releases](https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases):
 
-Uninstalling keeps your projects, settings, sign-in and downloaded content.
-Downloaded desktop and Android builds check for updates on start (verified
-against SHA-256 checksums); set `RUSTUDIO_NO_UPDATE_CHECK=1` to turn that off.
+- `NOVXSTUDIO-<version>-arm64-v8a.apk` — most 64-bit phones and tablets (recommended).
+- `NOVXSTUDIO-<version>-armeabi-v7a.apk` — 32-bit ARM devices.
+- `NOVXSTUDIO-<version>-x86_64.apk` — emulators/Chromebooks.
+- `NOVXSTUDIO-<version>-universal.apk` — arm64-v8a + x86_64 (built on request by the Android APK workflow).
 
-### Build from source
+The Android package ID remains `io.github.rippelz.rustudio` for compatibility with existing Rustudio-style app data. However, **v0.11.4 and earlier releases were signed with an ephemeral CI debug key**, so installing v0.12.0+ over v0.11.4 may require uninstalling the old app once if Android reports a signature mismatch. **NOVXSTUDIO v0.12.0 and later releases are signed with a persistent repository release key** (stored in the repository's Actions secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS`) so later builds keep a stable signing identity for in-place in-app updates.
 
-You need Rust 1.95 or newer and a GPU with Vulkan or OpenGL (Metal on macOS).
-On Debian/Ubuntu, install `pkg-config`, `libasound2-dev`, and `libudev-dev`.
+In-app updates on Android download from NOVXSTUDIO's GitHub Releases and verify `SHA256SUMS` before opening the installer.
+
+### Desktop / iOS / Web
+
+This fork is primarily distributed as an Android build. The desktop, iOS and web targets still build from the same sources; see the build section below. Downloadable assets are published on the [NOVXSTUDIO Releases](https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases) page when produced by CI.
+
+## Build from source
+
+You need Rust 1.95 or newer. On Debian/Ubuntu for desktop builds, install `pkg-config`, `libasound2-dev` and `libudev-dev`.
 
 ```sh
-git clone https://github.com/rustudio-org/rustudio
-cd rustudio
-cargo build --release
-./target/release/rustudio --demo # sample scene
-./target/release/rustudio my_place.rbxl # open a place
+git clone https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO.git
+cd NOVXSTUDIO
+cargo build --release --locked
+./target/release/rustudio --demo
+./target/release/rustudio my_place.rbxl
 ```
 
-- **Linux:** `./install.sh` builds and installs for your user (`--no-build`
-  installs an existing `target/release/rustudio`; `--help` for more).
-- **macOS:** `tools/macos/bundle.sh` builds `rustudio.app` (`--universal` for
-  Apple Silicon + Intel).
-- **Android:** `tools/android/build-apk.sh` builds a signed APK using Android
-  SDK 35, NDK 27, and JDK 17 (no Gradle required; supports `--arm64`,
-  `--arm32`, `--x86_64`, `--universal`).
-- **iOS:** `tools/ios/bundle.sh` builds `rustudio-*-ios.ipa` on macOS with
-  Xcode and XcodeGen (`--sim` for the iOS Simulator).
-- **Web:** see [docs/WEB.md](docs/WEB.md) (`wasi-sdk` + `trunk`).
-- **Standalone player:** not included in release downloads; build it with
-  `cargo build -p rustudio-player`.
+The internal binary/crate names remain `rustudio` for compatibility; the product name and package outputs are NOVXSTUDIO.
+
+- **Android:** `tools/android/build-apk.sh` builds a signed `target/android/NOVXSTUDIO-<version>-<abi>.apk` using Android SDK 35, NDK 27 and JDK 17 (no Gradle required). Supports `--arm64`, `--arm32`, `--x86_64`, `--universal`. In CI, run the **Android APK** workflow manually (`.github/workflows/android.yml`) and upload/download the `NOVXSTUDIO-android-<abi>` artifact.
+- **Linux:** extract the archive for your architecture and run `./install.sh`, or run the binary from `target/release/rustudio`.
+- **macOS:** `tools/macos/bundle.sh` builds the macOS `.app` bundle (its visible name is NOVXSTUDIO).
+- **iOS:** `tools/ios/bundle.sh` builds an `.ipa` on macOS (`--sim` for Simulator); the visible app display name is NOVXSTUDIO.
+- **Web:** see [docs/WEB.md](docs/WEB.md).
 
 ### Studio content
 
-On first launch rustudio downloads Roblox Studio's built-in content (default
-characters, player scripts, fonts, textures, sounds; about 60 MB) from
-Roblox's CDN. Run `rustudio --install-studio-content` to fetch or update it
-ahead of time. If you already have Studio installed (e.g. through
-[Vinegar](https://vinegarhq.org), or `RobloxStudio.app` on a Mac), rustudio
-can use that instead:
+On first launch NOVXSTUDIO downloads Roblox Studio's built-in content (characters, player scripts, fonts, textures, sounds; about 60 MB) from Roblox's CDN. Run `./target/release/rustudio --install-studio-content` to fetch or update it ahead of time. To reuse an existing Studio install on desktop:
 
 ```sh
 export RUSTUDIO_STUDIO_DIR=~/.var/app/org.vinegarhq.Vinegar/data/vinegar/versions/version-XXXX
 ```
 
-## Platforms
+## Platforms and compatibility
 
-| Platform | Status |
+| Platform | Status in this fork |
 |---|---|
-| Linux x86_64 (Wayland or X11) | Supported |
-| Linux ARM64 (Wayland or X11) | Supported (CI-built & packaged) |
-| Windows x86_64 (MSVC) | Supported (tested on Windows 11) |
-| macOS 11+ (Apple Silicon and Intel) | Supported (universal `.app`, tested on Apple Silicon) |
-| Android 9+ (ARM64, ARM32, x86_64) | Supported (native APK via [Releases](https://github.com/rustudio-org/rustudio/releases) & [web.rustudio.org/mobile](https://web.rustudio.org/mobile), in-app updates) |
-| iOS / iPadOS 16+ | Supported (sideloadable `.ipa`, CI-built, no JIT required) |
-| Web (WASM — WebGPU / WebGL2) | Supported ([web.rustudio.org](https://web.rustudio.org) & self-hosted; desktop + mobile browsers) |
+| Android 9+ (ARM64, ARM32, x86_64) | **Primary target** — CI-built APK, low-end optimizations, in-app updates |
+| Linux x86_64 / ARM64 | Supported by upstream sources |
+| Windows x86_64 | Supported by upstream sources |
+| macOS 11+ | Supported by upstream sources |
+| iOS / iPadOS 16+ | Supported by upstream sources; display name rebranded |
+| Web (WASM) | Supported by upstream sources; visible branding rebranded |
 
-CI builds and tests on Linux (x86_64 and ARM64), Windows, macOS (Apple Silicon and Intel), iOS, Android, and Web (`wasm32`).
+Compatibility notes:
 
-- **Windows:** data and caches live in `%LOCALAPPDATA%\rustudio`, settings
-  in `%APPDATA%\rustudio`. Video playback is off. Requires the Microsoft
-  Visual C++ 2015–2022 Redistributable (x64) if not already installed.
-- **macOS:** data and settings live in `~/Library/Application Support/rustudio`,
-  caches in `~/Library/Caches/rustudio`. Shortcuts follow Studio for Mac.
-  Video playback needs `brew install libvpx opus`.
-- **Android:** supports Vulkan and OpenGL ES 3, in-app APK updates, SAF file
-  saving, and hardware USB/Bluetooth keyboards and mice. To keep the pointer
-  inside the editor, enable **Studio Settings → rustudio → Interface → Keep
-  mouse in app**. Touch the screen to release the pointer and move the mouse
-  to capture it again. **Ctrl+R** rotates a selection or turns a part during
-  a free drag. **Ctrl+T** tilts it.
-- **iOS / iPadOS:** sideloadable universal `.ipa` with Files/Share Sheet
-  import, hardware keyboard support, and background Team Create keepalive.
-
-## Signing in
-
-Everything above works signed out. To open your own places or private
-assets, use the account button at the top right and choose **Sign in with
-your browser**, or paste your `.ROBLOSECURITY` cookie. On desktop, rustudio
-keeps the session in your system keyring (the Keychain on macOS); on hosted
-[web.rustudio.org](https://web.rustudio.org), sign in with `.ROBLOSECURITY`
-(stored locally in browser storage). See [docs/AUTH.md](docs/AUTH.md) and
-[docs/WEB.md](docs/WEB.md).
+- **Android:** supports Vulkan and OpenGL ES 3, SAF file saving, hardware keyboards/mice, and the low-end optional optimizations described above.
+- **Internal identifiers:** environment variables such as `RUSTUDIO_*`, persisted setting/plugin keys, the `io.github.rippelz.rustudio` package ID, `rustudio.toml` project config filename and storage directories under `rustudio` are intentionally unchanged to avoid losing existing projects or settings.
+- **Updater override:** `RUSTUDIO_NO_UPDATE_CHECK=1` disables startup update checks; `RUSTUDIO_UPDATE_URL` can point the updater at another GitHub-release-compatible feed for testing.
 
 ## Docs
 
-- [WEB.md](docs/WEB.md): browser build (WASM), self-hosting, and `web.rustudio.org` architecture
 - [DEVELOPING.md](docs/DEVELOPING.md): workspace layout, command-line options and tests
-- [AUTH.md](docs/AUTH.md): Roblox sign-in, session storage, and publishing
-- [ENGINE-GAPS.md](docs/ENGINE-GAPS.md): engine API that's still missing
-- [TEAMCREATE.md](docs/TEAMCREATE.md): Team Create
-- [PROFILING.md](docs/PROFILING.md): profiler captures and the CLI that reads them
-- [MATERIALS.md](docs/MATERIALS.md): where material textures come from
-- [STUDIO-PANELS.md](docs/STUDIO-PANELS.md): panels and pop-out windows
-- [UI-PARITY.md](docs/UI-PARITY.md): how the UI was matched to Studio
+- [WEB.md](docs/WEB.md): browser build and self-hosting
+- [AUTH.md](docs/AUTH.md): Roblox sign-in and publishing
+- [ENGINE-GAPS.md](docs/ENGINE-GAPS.md): engine API gaps
+- [PROFILING.md](docs/PROFILING.md): profiler captures and CLI
+- [UI-PARITY.md](docs/UI-PARITY.md): UI parity notes
+
+Note: some upstream docs still use the upstream project name and links; they are provided as technical documentation.
 
 ## Not affiliated with Roblox
 
-rustudio is an independent project. It is not made, endorsed or supported
-by Roblox Corporation. "Roblox" and "Roblox Studio" are trademarks of Roblox
-Corporation.
+NOVXSTUDIO is an independent fork of Rustudio. It is not made, endorsed or supported by Roblox Corporation, and it is not affiliated with the upstream Rustudio maintainers beyond the GPL-3.0 license and attribution. "Roblox" and "Roblox Studio" are trademarks of Roblox Corporation.
 
-This repository doesn't redistribute Roblox Studio or its content. Studio's
-built-in content is downloaded from Roblox's own CDN onto your machine on
-first launch.
+This repository doesn't redistribute Roblox Studio or its content. Studio's built-in content is downloaded from Roblox's own CDN onto your machine on first launch.
 
-## License
+## License and attribution
 
-Licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`).
-Forks and derivative works must remain under GPL-3.0, preserve copyright and
-license notices, and clearly state any changes made. Vendored crates in
-`vendor/` keep their own licences.
+Licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), the same license as the upstream Rustudio project. This fork preserves upstream copyright and license notices and documents its changes in this README and repository history. Forks and derivative works must remain under GPL-3.0, preserve copyright and license notices, and clearly state any changes made. Vendored crates in `vendor/` keep their own licences.
+
+- Upstream project: [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio)
+- This fork: [github.com/emailsforileglwebs-cyber/NOVXSTUDIO](https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO)

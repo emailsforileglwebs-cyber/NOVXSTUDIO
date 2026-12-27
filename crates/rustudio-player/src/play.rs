@@ -2917,7 +2917,7 @@ impl Game {
             let reason = if rustudio_core::experience_security::studio_access_to_apis_allowed_for(universe) == Some(false) {
                 "Enable Studio Access to API Services is off in Experience Settings"
             } else {
-                "Studio Settings > rustudio > Use live DataStores or Experience Settings > Security > Enable Studio Access to API Services uses its real data"
+                "Studio Settings > NOVXSTUDIO > Use live DataStores or Experience Settings > Security > Enable Studio Access to API Services uses its real data"
             };
             self.push_log(
                 rustudio_core::log::Level::Warn,

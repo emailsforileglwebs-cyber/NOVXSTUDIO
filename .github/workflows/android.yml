@@ -73,7 +73,7 @@ jobs:
 
       - name: Verify APK contents
         run: |
-          APK=$(ls target/android/rustudio-*-${{ inputs.abi }}.apk | head -n 1)
+          APK=$(ls target/android/NOVXSTUDIO-*-${{ inputs.abi }}.apk | head -n 1)
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
@@ -84,9 +84,16 @@ jobs:
           else
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
           fi
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BT="$SDK/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          BADGING=$("$BT/aapt2" dump badging "$APK")
+          echo "$BADGING" | sed -n '1,12p'
+          echo "$BADGING" | grep -q "package: name='io.github.rippelz.rustudio'"
+          echo "$BADGING" | grep -q "application-label:'NOVXSTUDIO'"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rustudio-android-${{ inputs.abi }}
-          path: target/android/rustudio-*-${{ inputs.abi }}.apk
+          name: NOVXSTUDIO-android-${{ inputs.abi }}
+          path: target/android/NOVXSTUDIO-*-${{ inputs.abi }}.apk
           retention-days: 14

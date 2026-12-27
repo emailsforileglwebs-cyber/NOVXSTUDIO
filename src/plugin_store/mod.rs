@@ -920,8 +920,8 @@ pub(crate) mod tests {
         s.set_enabled("cloud_1", false).unwrap();
         s.merge_cloud(&[row(1, true)]);
         let ids: Vec<_> = s.list().iter().map(|p| p.id.clone()).collect();
-        assert_eq!(ids, ["cloud_1", "cloud_3"], "2 left the account; 3 was installed by rustudio");
-        assert!(!s.get("cloud_1").unwrap().enabled, "rustudio's choice wins");
+        assert_eq!(ids, ["cloud_1", "cloud_3"], "2 left the account; 3 was installed by NOVXSTUDIO");
+        assert!(!s.get("cloud_1").unwrap().enabled, "NOVXSTUDIO's choice wins");
         // Uninstalled in rustudio: a sync doesn't bring it back; installing does.
         s.uninstall(1).unwrap();
         s.merge_cloud(&[row(1, true)]);

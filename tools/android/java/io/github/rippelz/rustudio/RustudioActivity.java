@@ -26,6 +26,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.DocumentsContract;
@@ -89,6 +90,17 @@ public class RustudioActivity extends NativeActivity {
     private static final String ACTION_INSTALL_STATUS = "io.github.rippelz.rustudio.ACTION_INSTALL_STATUS";
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
+    // Cache ActivityManager.getMemoryInfo() across the Rust 2s low-memory poll
+    // and diagnostics reads; onTrimMemory/onLowMemory still flag pressure
+    // immediately. Each uncached read is a synchronous system_server binder IPC.
+    private static final long MEMORY_CACHE_TTL_MS = 5000L;
+    private final Object memoryLock = new Object();
+    private boolean memoryCacheValid = false;
+    private long memoryCacheAtMs = 0L;
+    private boolean cachedLowMemory = false;
+    private int cachedAvailMemoryMb = 0;
+    private boolean lowRamDeviceKnown = false;
+    private boolean lowRamDeviceCached = false;
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
     private final AtomicReference<String> pendingOpenPath = new AtomicReference<>(null);
     private final ConcurrentLinkedQueue<String> imeQueue = new ConcurrentLinkedQueue<String>() {
@@ -910,14 +922,12 @@ public class RustudioActivity extends NativeActivity {
             lowMemoryFlag.set(true);
             safeNativeLowMemory();
         } else if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_MODERATE) {
-            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            if (am != null) {
-                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-                am.getMemoryInfo(mi);
+            synchronized (memoryLock) {
+                refreshMemorySampleLocked();
                 long threshold = (level == TRIM_MEMORY_MODERATE)
                     ? 384L * 1024L * 1024L
                     : 512L * 1024L * 1024L;
-                if (mi.lowMemory || mi.availMem < threshold) {
+                if (cachedLowMemory || ((long) cachedAvailMemoryMb * 1024L * 1024L) < threshold) {
                     lowMemoryFlag.set(true);
                     safeNativeLowMemory();
                 }
@@ -966,11 +976,22 @@ public class RustudioActivity extends NativeActivity {
             if (current == null || modes == null || modes.length == 0) {
                 return;
             }
+            boolean lowRam = isLowRamDeviceCached();
             Display.Mode best = current;
             for (Display.Mode m : modes) {
-                if (m.getPhysicalWidth() == current.getPhysicalWidth()
-                        && m.getPhysicalHeight() == current.getPhysicalHeight()
-                        && m.getRefreshRate() > best.getRefreshRate() + 0.5f) {
+                if (m.getPhysicalWidth() != current.getPhysicalWidth()
+                        || m.getPhysicalHeight() != current.getPhysicalHeight()) {
+                    continue;
+                }
+                if (lowRam) {
+                    // Budget phones pay heavily for 90/120 Hz GPU composition
+                    // and heat; pin the same-resolution mode closest to 60 Hz.
+                    boolean better = Math.abs(m.getRefreshRate() - 60.0f)
+                        < Math.abs(best.getRefreshRate() - 60.0f) - 0.5f;
+                    if (better) {
+                        best = m;
+                    }
+                } else if (m.getRefreshRate() > best.getRefreshRate() + 0.5f) {
                     best = m;
                 }
             }
@@ -980,8 +1001,9 @@ public class RustudioActivity extends NativeActivity {
                 lp.preferredDisplayModeId = best.getModeId();
                 changed = true;
             }
-            if (best.getRefreshRate() > 60.5f && Math.abs(lp.preferredRefreshRate - best.getRefreshRate()) > 0.5f) {
-                lp.preferredRefreshRate = best.getRefreshRate();
+            float preferredRate = best.getRefreshRate() > 60.5f ? best.getRefreshRate() : 0.0f;
+            if (Math.abs(lp.preferredRefreshRate - preferredRate) > 0.5f) {
+                lp.preferredRefreshRate = preferredRate;
                 changed = true;
             }
             if (changed) {
@@ -1911,7 +1933,7 @@ public class RustudioActivity extends NativeActivity {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Rustudio", text != null ? text : ""));
+                    cm.setPrimaryClip(ClipData.newPlainText("NOVXSTUDIO", text != null ? text : ""));
                 }
             } catch (Exception ignored) {
             }
@@ -1993,27 +2015,57 @@ public class RustudioActivity extends NativeActivity {
         });
     }
 
+    /** Caller must hold memoryLock. Forces a fresh ActivityManager sample. */
+    private void refreshMemorySampleLocked() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) {
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            cachedLowMemory = mi.lowMemory;
+            cachedAvailMemoryMb = (int) Math.min(Integer.MAX_VALUE, mi.availMem / (1024L * 1024L));
+            if (!lowRamDeviceKnown) {
+                lowRamDeviceCached = am.isLowRamDevice()
+                    || mi.totalMem <= 4L * 1024L * 1024L * 1024L;
+                lowRamDeviceKnown = true;
+            }
+        } else {
+            cachedLowMemory = false;
+            cachedAvailMemoryMb = 0;
+        }
+        memoryCacheAtMs = SystemClock.elapsedRealtime();
+        memoryCacheValid = true;
+    }
+
+    /** Caller must hold memoryLock. Reuses the last sample within TTL. */
+    private void ensureMemorySampleLocked() {
+        long now = SystemClock.elapsedRealtime();
+        if (!memoryCacheValid || now - memoryCacheAtMs >= MEMORY_CACHE_TTL_MS) {
+            refreshMemorySampleLocked();
+        }
+    }
+
+    private boolean isLowRamDeviceCached() {
+        synchronized (memoryLock) {
+            ensureMemorySampleLocked();
+            return lowRamDeviceCached;
+        }
+    }
+
     public boolean isLowMemory() {
         if (lowMemoryFlag.getAndSet(false)) {
             return true;
         }
-        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        if (am != null) {
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            am.getMemoryInfo(mi);
-            return mi.lowMemory;
+        synchronized (memoryLock) {
+            ensureMemorySampleLocked();
+            return cachedLowMemory;
         }
-        return false;
     }
 
     public int getAvailableMemoryMb() {
-        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        if (am != null) {
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            am.getMemoryInfo(mi);
-            return (int) (mi.availMem / (1024L * 1024L));
+        synchronized (memoryLock) {
+            ensureMemorySampleLocked();
+            return cachedAvailMemoryMb;
         }
-        return 0;
     }
 
     public String takePendingOpenPath() {
@@ -2024,7 +2076,7 @@ public class RustudioActivity extends NativeActivity {
         runOnUiThread(() -> {
             try {
                 new AlertDialog.Builder(this)
-                    .setTitle(title != null ? title : "Rustudio")
+                    .setTitle(title != null ? title : "NOVXSTUDIO")
                     .setMessage(body != null ? body : "")
                     .setPositiveButton("OK", null)
                     .show();
@@ -2837,7 +2889,7 @@ public class RustudioActivity extends NativeActivity {
                         return;
                     } catch (Exception second) {
                         Log.w(TAG, "ACTION_VIEW on DocumentsProvider root failed", second);
-                        result[0] = "ERR:Open the Files app and choose Rustudio to browse this folder";
+                        result[0] = "ERR:Open the Files app and choose NOVXSTUDIO to browse this folder";
                     }
                 } else {
                     Intent viewFile = new Intent(Intent.ACTION_VIEW, docUri);
@@ -2883,7 +2935,7 @@ public class RustudioActivity extends NativeActivity {
             return "";
         }
         ContentResolver resolver = getContentResolver();
-        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "Rustudio";
+        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "NOVXSTUDIO";
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, src.getName());
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
@@ -2911,7 +2963,7 @@ public class RustudioActivity extends NativeActivity {
             ContentValues done = new ContentValues();
             done.put(MediaStore.Images.Media.IS_PENDING, 0);
             resolver.update(itemUri, done, null, null);
-            return "Pictures/Rustudio/" + src.getName();
+            return "Pictures/NOVXSTUDIO/" + src.getName();
         } catch (Exception e) {
             Log.w(TAG, "saveScreenshotToGallery failed", e);
             if (itemUri != null) {

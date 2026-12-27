@@ -1053,8 +1053,8 @@ export function createMcpRelay(opts = {}) {
           logRelay(`dispatch offline sid=${sidShort(session.id)} client=${clientName} method=${rpcMsg?.method || ""}`);
           const hint =
             session.disconnectedAt !== null
-              ? "The Rustudio Web browser tab is disconnected or backgrounded. If you are on iPhone Safari, switch back to the Rustudio tab and retry."
-              : "No Rustudio Web tab is currently connected for this MCP URL. Open Rustudio Web and enable MCP.";
+              ? "The NOVXSTUDIO Web browser tab is disconnected or backgrounded. If you are on iPhone Safari, switch back to the NOVXSTUDIO tab and retry."
+              : "No NOVXSTUDIO Web tab is currently connected for this MCP URL. Open NOVXSTUDIO Web and enable MCP.";
           reject(Object.assign(new Error(hint), { code: "TAB_OFFLINE" }));
           return;
         }
@@ -1063,7 +1063,7 @@ export function createMcpRelay(opts = {}) {
       const timer = setTimeout(() => {
         session.pendingCalls.delete(reqId);
         logRelay(`dispatch timeout sid=${sidShort(session.id)} client=${clientName} method=${rpcMsg?.method || ""}`);
-        reject(new Error("Rustudio Web tab did not respond in time (it may be backgrounded or frozen)."));
+        reject(new Error("NOVXSTUDIO Web tab did not respond in time (it may be backgrounded or frozen)."));
       }, CALL_TIMEOUT_MS);
       session.pendingCalls.set(reqId, { resolve, reject, timer });
       const sent = session.ws.sendJson({
@@ -1076,7 +1076,7 @@ export function createMcpRelay(opts = {}) {
         clearTimeout(timer);
         session.pendingCalls.delete(reqId);
         logRelay(`dispatch send-failed sid=${sidShort(session.id)} client=${clientName} method=${rpcMsg?.method || ""}`);
-        reject(new Error("Could not deliver request to Rustudio Web tab (WebSocket closed)."));
+        reject(new Error("Could not deliver request to NOVXSTUDIO Web tab (WebSocket closed)."));
       }
     });
   }
@@ -1319,7 +1319,7 @@ export function createMcpRelay(opts = {}) {
             clearTimeout(pending.timer);
             pending.reject(
               new Error(
-                "Rustudio Web tab disconnected mid-call (on iPhone Safari, switching apps pauses the tab).",
+                "NOVXSTUDIO Web tab disconnected mid-call (on iPhone Safari, switching apps pauses the tab).",
               ),
             );
             boundSession.pendingCalls.delete(id);
@@ -1432,7 +1432,7 @@ export function createMcpRelay(opts = {}) {
     const tabConnected = Boolean(sessions.get(sessionId)?.ws);
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect to Rustudio MCP</title>
+<title>Connect to NOVXSTUDIO MCP</title>
 <style>
   body{font-family:system-ui,-apple-system,sans-serif;background:#111318;color:#e8ecf1;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}
   .card{background:#1a1e26;border:1px solid #2c3340;border-radius:12px;box-sizing:border-box;overflow-wrap:anywhere;max-width:440px;width:100%;padding:24px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
@@ -1448,11 +1448,11 @@ export function createMcpRelay(opts = {}) {
   [role=alert]{color:#ffb7b7}
   .badge{display:inline-block;background:#1f3b2c;color:#6ee7b7;padding:4px 8px;border-radius:6px;font-size:.8rem;margin:6px 0}
 </style></head><body><div class="card">
-  <h1>Connect ${escapeHtml(pa.clientName)} to Rustudio</h1>
-  <p>This client will be able to use the MCP tools you enabled in Rustudio.</p>
+  <h1>Connect ${escapeHtml(pa.clientName)} to NOVXSTUDIO</h1>
+  <p>This client will be able to use the MCP tools you enabled in NOVXSTUDIO.</p>
   ${error ? `<p role="alert">${escapeHtml(error)}</p>` : ""}
-  ${tabConnected ? `<div class="badge" id="status">Approve in Rustudio or enter your token below.</div>` :
-    sessionId ? "<p>Open Rustudio and wait for MCP to reconnect. You can approve this request there.</p>" : ""}
+  ${tabConnected ? `<div class="badge" id="status">Approve in NOVXSTUDIO or enter your token below.</div>` :
+    sessionId ? "<p>Open NOVXSTUDIO and wait for MCP to reconnect. You can approve this request there.</p>" : ""}
   <form method="POST" action="/__mcp_oauth/authorize">
     <input type="hidden" name="auth_id" value="${escapeHtml(authId)}">
     ${sessionId ? "" : `<label for="endpoint">Endpoint URL or session ID</label>
@@ -1788,8 +1788,8 @@ setInterval(async()=>{try{const r=await fetch('/__mcp_oauth/status?auth_id=${enc
           pa,
           403,
           pa.sessionId
-            ? "Invalid session or bearer token. Reopen Rustudio with MCP enabled and check MCP → General (Copy URL / Copy Token) before trying again."
-            : "Invalid session or bearer token. In Rustudio, open MCP → General, check that the relay is connected, and use Copy URL and Copy Token.",
+            ? "Invalid session or bearer token. Reopen NOVXSTUDIO with MCP enabled and check MCP → General (Copy URL / Copy Token) before trying again."
+            : "Invalid session or bearer token. In NOVXSTUDIO, open MCP → General, check that the relay is connected, and use Copy URL and Copy Token.",
         );
         return true;
       }

@@ -5058,14 +5058,21 @@ impl LightingState {
 
 /// Effective native DPR cap for the 3D scene target on mobile platforms.
 /// Keeps all egui UI, HUD, and text crisp at native DPR while capping the
-/// 3D HDR/depth/postfx framebuffer size so high-DPI 3x displays don't spend
-/// 3x fillrate and ~130–240 MiB of unified VRAM.
+/// 3D HDR/depth/postfx framebuffer size so high-DPI displays don't spend
+/// 2–3x fillrate and unified VRAM. Android is tighter than iOS because budget
+/// phones share LPDDR bandwidth across CPU and GPU: 1.0x on <= 4 GB/32-bit
+/// devices and 1.25x on normal devices. Thermal pressure steps it down further.
 pub(crate) fn mobile_render_dpr_cap() -> Option<f32> {
     #[cfg(target_arch = "wasm32")]
     if rustudio_core::rustudio_settings::mobile_ui() {
         return Some(1.25);
     }
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
+    {
+        let base = if rustudio_core::platform::android_is_low_ram_device() { 1.0 } else { 1.25 };
+        return combine_render_dpr_cap(Some(base), rustudio_core::thermal::render_dpr_cap());
+    }
+    #[cfg(target_os = "ios")]
     {
         return combine_render_dpr_cap(Some(1.75), rustudio_core::thermal::render_dpr_cap());
     }

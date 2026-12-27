@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=rustudio
+Name=NOVXSTUDIO
 GenericName=Roblox Studio
-Comment=Edit and play Roblox places natively
+Comment=Edit and play Roblox places natively with NOVXSTUDIO
 Exec=rustudio %f
 Icon=rustudio
 Terminal=false

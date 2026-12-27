@@ -2641,7 +2641,7 @@ pub mod cloud {
             };
             if bytes.len() > WEB_SINGLE_PART_LIMIT {
                 return Err(Error(format!(
-                    "Place Publishing: the place is {:.1} MB; browser publishing currently supports places up to 50 MB (use desktop Rustudio for larger places)",
+                    "Place Publishing: the place is {:.1} MB; browser publishing currently supports places up to 50 MB (use desktop NOVXSTUDIO for larger places)",
                     bytes.len() as f64 / 1_048_576.0
                 )));
             }

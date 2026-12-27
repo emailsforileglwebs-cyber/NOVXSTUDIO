@@ -16,10 +16,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// GitHub's latest release: never a draft or a pre-release, so a stable
 /// build is only ever offered stable releases.
-const FEED: &str = "https://api.github.com/repos/rustudio-org/rustudio/releases/latest";
-/// Android early-release beta manifest hosted on web.rustudio.org.
+const FEED: &str = "https://api.github.com/repos/emailsforileglwebs-cyber/NOVXSTUDIO/releases/latest";
+/// Fallback release page for notices when a feed omits `html_url`.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-const ANDROID_FEED: &str = "https://web.rustudio.org/android/latest.json";
+const RELEASES_PAGE: &str = "https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases";
 const SNOOZE: Duration = Duration::from_secs(12 * 3600);
 
 #[derive(Clone)]
@@ -32,8 +32,7 @@ pub struct Release {
     notes: Option<String>,
     /// This platform's download: (file name, URL).
     asset: Option<(String, String)>,
-    /// Direct hex SHA-256 (used by Android manifest) or URL to a `SHA256SUMS` file.
-    sha256: Option<String>,
+    /// URL to the release's `SHA256SUMS` file.
     sums: Option<String>,
 }
 
@@ -228,7 +227,7 @@ impl Updater {
                         // Header: logo, title and subtitle, close.
                         let (title, subtitle) = match &stage {
                             Stage::Checking { .. } => ("Checking for updates…".to_string(), format!("Current version {ours}")),
-                            Stage::UpToDate(_) => ("You're up to date".to_string(), format!("Rustudio {ours} is the latest build.")),
+                            Stage::UpToDate(_) => ("You're up to date".to_string(), format!("NOVXSTUDIO {ours} is the latest build.")),
                             Stage::Available(r) => {
                                 let sub = if r.version_code > 0 && r.version == ours {
                                     format!("{ours} (build {})", r.version_code)
@@ -247,7 +246,7 @@ impl Updater {
                                 if cfg!(target_os = "android") {
                                     format!("Confirm Android's prompt to install {}.", r.version)
                                 } else {
-                                    format!("{} starts when rustudio restarts.", r.version)
+                                    format!("{} starts when NOVXSTUDIO restarts.", r.version)
                                 },
                             ),
                             Stage::Failed(..) => ("Update failed".to_string(), "Nothing was changed.".to_string()),
@@ -491,7 +490,7 @@ fn agent() -> ureq::Agent {
     rustudio_account::http::agent_with_config(
         ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(600)))
-            .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("NOVXSTUDIO/", env!("CARGO_PKG_VERSION")))
             .build(),
     )
 }
@@ -597,81 +596,92 @@ fn check() -> Result<Option<Release>, String> {
         if latest <= ours || (stable && feed["prerelease"].as_bool() == Some(true)) {
             return Ok(None);
         }
-        let assets: Vec<(String, String)> = feed["assets"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|x| Some((x["name"].as_str()?.to_string(), x["browser_download_url"].as_str()?.to_string())))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let assets = release_assets(&feed);
         let asset = asset_suffix().and_then(|suf| assets.iter().find(|(n, _)| n.ends_with(suf)).cloned());
         let sums = assets.iter().find(|(n, _)| n == "SHA256SUMS").map(|(_, u)| u.clone());
         Ok(Some(Release {
             version: tag.trim_start_matches('v').to_string(),
-            page: feed["html_url"].as_str().unwrap_or("https://github.com/rustudio-org/rustudio/releases").to_string(),
+            page: feed["html_url"].as_str().unwrap_or(RELEASES_PAGE).to_string(),
             version_code: 0,
             notes: None,
             asset,
-            sha256: None,
             sums,
         }))
     }
 }
 
+fn release_assets(feed: &serde_json::Value) -> Vec<(String, String)> {
+    feed["assets"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| Some((x["name"].as_str()?.to_string(), x["browser_download_url"].as_str()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A NOVXSTUDIO release asset for the device's ABI. Only assets carrying our
+/// own `NOVXSTUDIO-` prefix qualify, so an upstream rustudio APK can never be
+/// selected even if both are attached to a release.
+#[cfg(any(target_os = "android", test))]
+fn select_android_asset(assets: &[(String, String)], abi: &str) -> Option<(String, String)> {
+    let ours = |name: &str| name.starts_with("NOVXSTUDIO-") && name.ends_with(".apk");
+    let exact = format!("-{abi}.apk");
+    assets
+        .iter()
+        .find(|(n, _)| ours(n) && n.ends_with(&exact))
+        .or_else(|| {
+            let universal_ok = matches!(abi, "arm64-v8a" | "x86_64");
+            assets
+                .iter()
+                .find(|(n, _)| universal_ok && ours(n) && n.ends_with("-universal.apk"))
+        })
+        .cloned()
+}
+
+/// Look up `name` in a release's SHA256SUMS text.
+fn checksum_for(sums: &str, name: &str) -> Option<String> {
+    sums.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        let (h, f) = (it.next()?, it.next()?);
+        (f.trim_start_matches('*') == name && h.len() == 64).then(|| h.to_ascii_lowercase())
+    })
+}
+
 #[cfg(target_os = "android")]
 fn check_android() -> Result<Option<Release>, String> {
-    let url = std::env::var("RUSTUDIO_UPDATE_URL").unwrap_or_else(|_| ANDROID_FEED.into());
+    let url = std::env::var("RUSTUDIO_UPDATE_URL").unwrap_or_else(|_| FEED.into());
     let feed: serde_json::Value = serde_json::from_slice(&get(&url)?).map_err(|e| format!("{url}: {e}"))?;
-    let remote_ver_str = feed["version"].as_str().ok_or("manifest missing version")?;
-    let remote_code = feed["version_code"].as_u64().unwrap_or(0);
+    let tag = feed["tag_name"].as_str().ok_or("release without tag_name")?;
     let local_ver_str = env!("CARGO_PKG_VERSION");
-    let local_code = rustudio_core::android_ffi::app_version_code();
-    let (Some(latest), Some(ours)) = (version_of(remote_ver_str), version_of(local_ver_str)) else {
-        return Err(format!("can't compare versions {remote_ver_str} and {local_ver_str}"));
+    let (Some(latest), Some(ours)) = (version_of(tag), version_of(local_ver_str)) else {
+        return Err(format!("can't compare versions {tag} and {local_ver_str}"));
     };
-    let newer = if latest != ours {
-        latest > ours
-    } else {
-        remote_code > local_code
-    };
-    if !newer {
+    let stable = ours.pre == (3, 0);
+    if latest <= ours || (stable && feed["prerelease"].as_bool() == Some(true)) {
         return Ok(None);
     }
     let abi = rustudio_core::android_ffi::primary_abi();
-    let apks = &feed["apks"];
-    let entry = apks
-        .get(&abi)
-        .or_else(|| apks.get("universal"))
-        .or_else(|| (abi == "arm64-v8a").then(|| apks.get("arm64-v8a")).flatten());
-    let (asset, sha256) = match entry {
-        Some(e) => {
-            let name = e["name"].as_str().unwrap_or("rustudio-update.apk").to_string();
-            let dl_url = e["url"].as_str().map(str::to_string);
-            let sum = e["sha256"].as_str().map(|s| s.trim().to_ascii_lowercase());
-            (dl_url.map(|u| (name, u)), sum)
-        }
-        None => (None, None),
-    };
+    let assets = release_assets(&feed);
+    let asset = select_android_asset(&assets, &abi);
+    let sums = assets.iter().find(|(n, _)| n == "SHA256SUMS").map(|(_, u)| u.clone());
     Ok(Some(Release {
-        version: remote_ver_str.trim_start_matches('v').to_string(),
-        page: feed["page"].as_str().unwrap_or("").to_string(),
-        version_code: remote_code,
-        notes: feed["notes"].as_str().map(str::to_string),
+        version: tag.trim_start_matches('v').to_string(),
+        page: feed["html_url"].as_str().unwrap_or(RELEASES_PAGE).to_string(),
+        version_code: 0,
+        notes: feed["body"].as_str().map(str::to_string),
         asset,
-        sha256,
-        sums: None,
+        sums,
     }))
 }
 
 #[cfg(target_os = "android")]
 fn download_android_apk(r: &Release, progress: &Progress) -> Result<PathBuf, String> {
     let (name, url) = r.asset.clone().ok_or("no APK for this device architecture")?;
-    let want = r
-        .sha256
-        .clone()
-        .filter(|s| s.len() == 64)
-        .ok_or("update manifest is missing a valid SHA-256 checksum")?;
+    let sums_url = r.sums.clone().ok_or("the update release has no SHA256SUMS")?;
+    let sums = String::from_utf8_lossy(&get(&sums_url)?).to_string();
+    let want = checksum_for(&sums, &name).ok_or_else(|| format!("{name} isn't in SHA256SUMS"))?;
     let data = download(&url, progress)?;
     let got: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
     if got != want {
@@ -721,14 +731,14 @@ fn snooze() {
 /// The folder whose contents an update replaces: the `.app` bundle on macOS,
 /// else the executable's folder.
 fn install_root() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(|e| format!("can't find rustudio's own file: {e}"))?;
+    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(|e| format!("can't find NOVXSTUDIO's own file: {e}"))?;
     if cfg!(target_os = "macos") {
         exe.ancestors()
             .find(|p| p.extension().is_some_and(|x| x == "app"))
             .map(Path::to_path_buf)
-            .ok_or_else(|| "rustudio isn't running from an .app bundle".into())
+            .ok_or_else(|| "NOVXSTUDIO isn't running from an .app bundle".into())
     } else {
-        exe.parent().map(Path::to_path_buf).ok_or_else(|| "rustudio's folder is unknown".into())
+        exe.parent().map(Path::to_path_buf).ok_or_else(|| "NOVXSTUDIO's folder is unknown".into())
     }
 }
 
@@ -767,14 +777,7 @@ fn install(r: &Release, progress: &Progress) -> Result<PathBuf, String> {
     let data = download(&url, progress)?;
     let sums_url = r.sums.clone().ok_or("the release has no SHA256SUMS")?;
     let sums = String::from_utf8_lossy(&get(&sums_url)?).to_string();
-    let want = sums
-        .lines()
-        .find_map(|l| {
-            let mut it = l.split_whitespace();
-            let (h, f) = (it.next()?, it.next()?);
-            (f.trim_start_matches('*') == name).then(|| h.to_ascii_lowercase())
-        })
-        .ok_or_else(|| format!("{name} isn't in SHA256SUMS"))?;
+    let want = checksum_for(&sums, &name).ok_or_else(|| format!("{name} isn't in SHA256SUMS"))?;
     let got: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
     if got != want {
         return Err(format!("{name}: checksum mismatch, nothing was changed"));
@@ -920,6 +923,31 @@ mod tests {
         assert!(v("v0.3.2") <= v("0.3.2"));
         // This build's own version parses, whatever its suffix.
         assert!(version_of(env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
+    fn android_assets_require_novxstudio_prefix_and_matching_abi() {
+        let assets = vec![
+            ("rustudio-0.12.0-arm64-v8a.apk".into(), "https://upstream/arm64".into()),
+            ("NOVXSTUDIO-0.12.0-armeabi-v7a.apk".into(), "https://novx/arm32".into()),
+            ("NOVXSTUDIO-0.12.0-arm64-v8a.apk".into(), "https://novx/arm64".into()),
+            ("NOVXSTUDIO-0.12.0-universal.apk".into(), "https://novx/universal".into()),
+            ("SHA256SUMS".into(), "https://novx/sums".into()),
+        ];
+        assert_eq!(select_android_asset(&assets, "arm64-v8a"), Some(("NOVXSTUDIO-0.12.0-arm64-v8a".into(), "https://novx/arm64".into())));
+        assert_eq!(select_android_asset(&assets, "x86_64"), Some(("NOVXSTUDIO-0.12.0-universal".into(), "https://novx/universal".into())));
+        assert_eq!(select_android_asset(&assets, "armeabi-v7a"), Some(("NOVXSTUDIO-0.12.0-armeabi-v7a".into(), "https://novx/arm32".into())));
+        let only_upstream = vec![("rustudio-0.12.0-arm64-v8a.apk".into(), "https://upstream/arm64".into())];
+        assert_eq!(select_android_asset(&only_upstream, "arm64-v8a"), None);
+    }
+
+    #[test]
+    fn checksum_lookup_matches_exact_file() {
+        let h = "a".repeat(64);
+        let sums = format!("{h}  NOVXSTUDIO-0.12.0-arm64-v8a.apk\n{} *other.zip\n", "b".repeat(64));
+        assert_eq!(checksum_for(&sums, "NOVXSTUDIO-0.12.0-arm64-v8a.apk"), Some(h));
+        assert_eq!(checksum_for(&sums, "other.zip"), Some("b".repeat(64)));
+        assert_eq!(checksum_for(&sums, "missing.apk"), None);
     }
 
     #[cfg(unix)]

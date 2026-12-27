@@ -105,19 +105,84 @@ pub fn low_memory() -> bool {
     }
     #[cfg(target_os = "android")]
     {
-        if crate::android_ffi::low_memory() {
-            return true;
+        // app.rs calls this every frame; cache the combined Java + /proc probe
+        // so we neither hit Binder nor parse /proc/meminfo 60 times a second.
+        static CACHE: std::sync::Mutex<Option<(crate::time::Instant, bool)>> =
+            std::sync::Mutex::new(None);
+        if let Ok(mut guard) = CACHE.lock() {
+            if let Some((at, low)) = *guard {
+                if at.elapsed() < std::time::Duration::from_secs(2) {
+                    return low;
+                }
+            }
+            let low = crate::android_ffi::low_memory() || {
+                std::fs::read_to_string("/proc/meminfo")
+                    .ok()
+                    .and_then(|info| {
+                        info.lines().find_map(|line| {
+                            line.strip_prefix("MemAvailable:")?.split_whitespace().next()?.parse::<u64>().ok()
+                        })
+                    })
+                    .is_some_and(|available| available < 256 * 1024)
+            };
+            *guard = Some((crate::time::Instant::now(), low));
+            return low;
         }
-        std::fs::read_to_string("/proc/meminfo")
-            .ok()
-            .and_then(|info| {
-                info.lines().find_map(|line| {
-                    line.strip_prefix("MemAvailable:")?.split_whitespace().next()?.parse::<u64>().ok()
-                })
-            })
-            .is_some_and(|available| available < 256 * 1024)
+        crate::android_ffi::low_memory()
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "ios", target_os = "android")))]
+    {
+        false
+    }
+}
+
+/// Total Android device RAM in bytes, read once from `/proc/meminfo`.
+pub fn android_total_ram_bytes() -> Option<u64> {
+    #[cfg(target_os = "android")]
+    {
+        static TOTAL: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+        *TOTAL.get_or_init(|| {
+            std::fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
+                let line = info.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
+                let mut parts = line.split_whitespace();
+                let val: u64 = parts.next()?.parse().ok()?;
+                if val == 0 {
+                    return None;
+                }
+                let mult: u64 = match parts.next().unwrap_or("kB").to_ascii_lowercase().as_str() {
+                    "kb" | "kib" => 1024,
+                    "mb" | "mib" => 1024 * 1024,
+                    "gb" | "gib" => 1024 * 1024 * 1024,
+                    "b" => 1,
+                    _ => 1024,
+                };
+                Some(val.saturating_mul(mult))
+            })
+        })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        None
+    }
+}
+
+/// Device-class low-RAM test for Android: a 32-bit process has at most 4 GiB
+/// of address space, and `<= 4 GiB` total RAM is entry-level/budget hardware.
+/// This is a cached device capability check (no live memory-pressure query).
+pub fn android_low_ram_for_ram(total_ram_bytes: Option<u64>, pointer_bits: u32) -> bool {
+    const FOUR_GIB: u64 = 4 * 1024 * 1024 * 1024;
+    pointer_bits == 32 || total_ram_bytes.is_some_and(|bytes| bytes <= FOUR_GIB)
+}
+
+/// Cached low-RAM hardware class for Android (pointer width and total RAM),
+/// without calling into Java for live memory pressure. Cheap enough for
+/// per-frame quality/settings decisions on every platform.
+pub fn android_is_low_ram_device() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        android_low_ram_for_ram(android_total_ram_bytes(), usize::BITS)
+    }
+    #[cfg(not(target_os = "android"))]
     {
         false
     }

@@ -161,22 +161,7 @@ static PATCH_CACHE: Mutex<Option<CachedPatch>> = Mutex::new(None);
 fn mobile_low_ram() -> bool {
     #[cfg(target_os = "android")]
     {
-        if crate::android_ffi::low_memory() {
-            return true;
-        }
-        static LOW: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *LOW.get_or_init(|| {
-            const FOUR_GIB_KB: u64 = 4 * 1024 * 1024;
-            std::fs::read_to_string("/proc/meminfo")
-                .ok()
-                .and_then(|s| {
-                    s.lines().find_map(|line| {
-                        let rest = line.strip_prefix("MemTotal:")?;
-                        rest.split_whitespace().next()?.parse::<u64>().ok()
-                    })
-                })
-                .is_some_and(|kb| kb <= FOUR_GIB_KB)
-        })
+        crate::platform::low_memory() || crate::platform::android_is_low_ram_device()
     }
     #[cfg(target_os = "ios")]
     {

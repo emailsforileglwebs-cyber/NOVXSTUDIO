@@ -139,10 +139,10 @@ pub fn snippets(url: &str, token: Option<&str>) -> Snippets {
         http["headers"] = h;
     }
     Snippets {
-        claude_http: format!("claude mcp add --scope user --transport http rustudio {url}{header}"),
-        claude_stdio: format!("claude mcp add --scope user rustudio -- {} mcp", shell_quote(&exe)),
-        json_http: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rustudio": http } })).unwrap_or_default(),
-        json_stdio: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rustudio": { "command": exe, "args": ["mcp"] } } })).unwrap_or_default(),
+        claude_http: format!("claude mcp add --scope user --transport http NOVXSTUDIO {url}{header}"),
+        claude_stdio: format!("claude mcp add --scope user NOVXSTUDIO -- {} mcp", shell_quote(&exe)),
+        json_http: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "NOVXSTUDIO": http } })).unwrap_or_default(),
+        json_stdio: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "NOVXSTUDIO": { "command": exe, "args": ["mcp"] } } })).unwrap_or_default(),
     }
 }
 
@@ -570,9 +570,9 @@ impl Editor {
             .inner_margin(egui::Margin { left: 14, right: 12, top: 4, bottom: 10 })
             .show(ui, |ui| {
                 #[cfg(target_arch = "wasm32")]
-                let title = "Rustudio Web";
+                let title = "NOVXSTUDIO Web";
                 #[cfg(not(target_arch = "wasm32"))]
-                let title = "Rustudio MCP";
+                let title = "NOVXSTUDIO MCP";
                 ui.add(egui::Label::new(RichText::new(title).strong().size(13.0).color(theme::text())).truncate());
                 ui.add_space(4.0);
                 let pill_bg = Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 32);
@@ -874,7 +874,7 @@ impl Editor {
             } else if cfg!(any(target_os = "ios", target_os = "android")) {
                 "Token auth is off — anyone with the URL can control this session."
             } else {
-                "Token auth is off — any local app can control Rustudio."
+                "Token auth is off — any local app can control NOVXSTUDIO."
             };
             warning_banner(ui, msg);
         }
@@ -914,9 +914,9 @@ impl Editor {
             if cfg!(any(target_os = "ios", target_os = "android")) || rustudio_core::rustudio_settings::mobile_ui() {
                 ui.add_space(10.0);
                 let hint = if cfg!(target_arch = "wasm32") {
-                    "Keep Rustudio Web in the foreground while an agent calls tools (iOS pauses background tabs)."
+                    "Keep NOVXSTUDIO Web in the foreground while an agent calls tools (iOS pauses background tabs)."
                 } else {
-                    "Keep Rustudio in the foreground while an agent calls tools (mobile OSes pause background apps)."
+                    "Keep NOVXSTUDIO in the foreground while an agent calls tools (mobile OSes pause background apps)."
                 };
                 info_banner(ui, hint);
             }
@@ -1470,10 +1470,10 @@ mod tests {
     #[test]
     fn snippets_carry_the_url_and_token() {
         let s = super::snippets("http://127.0.0.1:44755/mcp", Some("abc"));
-        assert!(s.claude_http.contains("--transport http rustudio http://127.0.0.1:44755/mcp --header \"Authorization: Bearer abc\""), "{}", s.claude_http);
+        assert!(s.claude_http.contains("--transport http NOVXSTUDIO http://127.0.0.1:44755/mcp --header \"Authorization: Bearer abc\""), "{}", s.claude_http);
         assert!(s.claude_stdio.ends_with(" mcp") && s.claude_stdio.contains("-- "));
         let j: serde_json::Value = serde_json::from_str(&s.json_http).unwrap();
-        assert_eq!(j["mcpServers"]["rustudio"]["headers"]["Authorization"], "Bearer abc");
+        assert_eq!(j["mcpServers"]["NOVXSTUDIO"]["headers"]["Authorization"], "Bearer abc");
         let n = super::snippets("http://x/mcp", None);
         assert!(!n.claude_http.contains("--header"));
         assert_eq!(super::shell_quote("/a b/c"), "'/a b/c'");

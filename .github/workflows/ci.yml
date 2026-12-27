@@ -243,7 +243,7 @@ jobs:
           tools/android/build-apk.sh ${{ matrix.flag }}
       - name: Verify APK contents & signature
         run: |
-          APK=$(ls target/android/rustudio-*-${{ matrix.abi }}.apk | head -n 1)
+          APK=$(ls target/android/NOVXSTUDIO-*-${{ matrix.abi }}.apk | head -n 1)
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
@@ -253,7 +253,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rustudio-android-${{ matrix.abi }}
-          path: target/android/rustudio-*-${{ matrix.abi }}.apk
+          path: target/android/NOVXSTUDIO-*-${{ matrix.abi }}.apk
 
   windows-release:
     if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
@@ -355,7 +355,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "::error::No release exists for $GITHUB_REF_NAME. The maintainer drafts it first (gh release create $GITHUB_REF_NAME --draft --title \"rustudio $GITHUB_REF_NAME\" --notes-file NOTES.md), then this job is re-run."
+            echo "::error::No release exists for $GITHUB_REF_NAME. The maintainer drafts it first (gh release create $GITHUB_REF_NAME --draft --title \"NOVXSTUDIO $GITHUB_REF_NAME\" --notes-file NOTES.md), then this job is re-run."
             exit 1
           fi
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber

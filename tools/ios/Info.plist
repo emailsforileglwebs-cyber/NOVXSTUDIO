@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Rustudio</string>
+	<string>NOVXSTUDIO</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -74,7 +74,7 @@
 	<key>NSBonjourServices</key>
 	<array><string>_rustudio._udp</string><string>_rustudio-join._udp</string></array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Rustudio uses the local network for nearby PC playtests, Rojo/Argon File Sync and local development relays.</string>
+	<string>NOVXSTUDIO uses the local network for nearby PC playtests, Rojo/Argon File Sync and local development relays.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

@@ -206,7 +206,7 @@ pub struct Def {
 
 /// The first page is also the default for a new dialog.
 pub const RUSTUDIO_PAGE: usize = 0;
-pub const PAGES: &[&str] = &["rustudio", "Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
+pub const PAGES: &[&str] = &["NOVXSTUDIO", "Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
 
 #[derive(Clone, Debug, PartialEq)]
@@ -364,7 +364,7 @@ fn load_into(s: &mut Store, f: &std::path::Path) {
     let map: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(&text) {
         Ok(m) => m,
         Err(e) => {
-            eprintln!("rustudio: ignoring {}: {e}", f.display());
+            eprintln!("NOVXSTUDIO: ignoring {}: {e}", f.display());
             return;
         }
     };
@@ -821,7 +821,7 @@ pub fn live(prop: &str) -> Option<i64> {
 }
 
 pub fn version() -> String {
-    format!("{} (rustudio)", env!("CARGO_PKG_VERSION"))
+    format!("{} (NOVXSTUDIO)", env!("CARGO_PKG_VERSION"))
 }
 
 /// What a row shows in its value column.
@@ -1269,7 +1269,7 @@ impl Dialog {
     }
 
     fn row(&mut self, ui: &mut egui::Ui, i: usize, w: f32, col: f32, effective: Option<Color32>) {
-        const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
+        const NO_EFFECT_TIP: &str = "No effect in NOVXSTUDIO yet (scripts can still read it through settings())";
         let d = &DEFS[i];
         let no_effect = !has_effect(d);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
@@ -1297,13 +1297,13 @@ impl Dialog {
         if label_elided && no_effect {
             resp.on_hover_text(format!("{}\n\n{NO_EFFECT_TIP}", d.label));
         } else if label_elided && restart {
-            resp.on_hover_text(format!("{}\n\nTakes effect after restarting rustudio.", d.label));
+            resp.on_hover_text(format!("{}\n\nTakes effect after restarting NOVXSTUDIO.", d.label));
         } else if label_elided {
             resp.on_hover_text(d.label);
         } else if no_effect {
             resp.on_hover_text(NO_EFFECT_TIP);
         } else if restart {
-            resp.on_hover_text("Takes effect after restarting rustudio.");
+            resp.on_hover_text("Takes effect after restarting NOVXSTUDIO.");
         }
         let (mut v, modified) = {
             let s = store().read().unwrap();
@@ -2452,7 +2452,7 @@ mod tests {
             out.textures_delta.clear();
         };
         draw(&mut dialog);
-        assert_eq!(PAGES[dialog.page], "rustudio");
+        assert_eq!(PAGES[dialog.page], "NOVXSTUDIO");
         let first = dialog.hit(Hit::Page(RUSTUDIO_PAGE)).unwrap();
         let studio = PAGES.iter().position(|&p| p == "Studio").unwrap();
         assert!(first.bottom() < dialog.hit(Hit::Page(studio)).unwrap().top());

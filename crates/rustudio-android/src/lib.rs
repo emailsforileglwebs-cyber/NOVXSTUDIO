@@ -74,24 +74,24 @@ pub fn android_main(app: AndroidApp) {
 
     log::info!(
         target: "rustudio::android",
-        "Starting Rustudio Android (sid={}, test_loop={})",
+        "Starting NOVXSTUDIO Android (sid={}, test_loop={})",
         rustudio_core::android_telemetry::session_id(),
         rustudio_core::android_ffi::is_test_loop(),
     );
 
     match rustudio::run_android(app) {
         Ok(()) => {
-            log::info!(target: "rustudio::android", "Rustudio Android exited cleanly");
+            log::info!(target: "rustudio::android", "NOVXSTUDIO Android exited cleanly");
             rustudio_core::android_telemetry::flush_now();
         }
         Err(error) => {
-            log::error!(target: "rustudio::android", "Rustudio Android startup or event loop failed: {error}");
+            log::error!(target: "rustudio::android", "NOVXSTUDIO Android startup or event loop failed: {error}");
             rustudio_core::android_telemetry::flush_now();
-            let mut body = format!("Rustudio could not start:\n\n{error}");
+            let mut body = format!("NOVXSTUDIO could not start:\n\n{error}");
             if let Some(log_path) = rustudio_core::diagnostics::path() {
                 body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
             }
-            rustudio_core::android_ffi::alert("Rustudio failed to start", &body);
+            rustudio_core::android_ffi::alert("NOVXSTUDIO failed to start", &body);
         }
     }
 }

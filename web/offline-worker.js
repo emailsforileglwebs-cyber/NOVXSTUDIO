@@ -90,7 +90,7 @@ async function matchSaved(key) {
 async function fallback(key) {
   const response = await matchSaved(key);
   if (response) return response;
-  throw new Error("No saved Rustudio editor");
+  throw new Error("No saved NOVXSTUDIO editor");
 }
 
 function isValidNetworkResponse(key, response) {

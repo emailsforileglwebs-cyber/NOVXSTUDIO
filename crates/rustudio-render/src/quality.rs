@@ -148,7 +148,10 @@ impl Profile {
     /// while leaving normal scenes untouched.
     pub fn particle_overdraw_budget(self) -> f32 {
         let t = f32::from(SPRITE_QUALITY[usize::from(self.0 - 1)]) / 17.0;
-        if cfg!(any(target_os = "ios", target_os = "android"))
+        if rustudio_core::platform::android_is_low_ram_device() {
+            // Budget Android fill-rate: keep blended particle overdraw small.
+            12.0 + 36.0 * t
+        } else if cfg!(any(target_os = "ios", target_os = "android"))
             || (cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui())
         {
             20.0 + 60.0 * t
@@ -163,7 +166,9 @@ impl Profile {
 /// Particle screen-area overdraw budget when manual quality mode is active
 /// (`FrameIn::quality == None`).
 pub fn default_particle_overdraw_budget() -> f32 {
-    if cfg!(any(target_os = "ios", target_os = "android"))
+    if rustudio_core::platform::android_is_low_ram_device() {
+        64.0
+    } else if cfg!(any(target_os = "ios", target_os = "android"))
         || (cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui())
     {
         96.0
@@ -257,8 +262,9 @@ fn saved_places(gpu: &str) -> Vec<(String, u8)> {
 ///   DoF/SunRays [L16], MSAA [L17/18], and SSAO [L20] so Automatic never
 ///   oscillates into target reallocations or shader recompiles).
 /// - Native iOS/Android: L15 on normal-RAM devices (full PBR and Realistic
-///   lighting, 1× MSAA, no DoF/SunRays/SSAO); L10 on ultra-low-RAM iOS
-///   (<= 2.5 GB) and low-RAM Android (<= 4 GB / 32-bit).
+///   lighting, 1× MSAA, no DoF/SunRays/SSAO); L6 on ultra-low-RAM iOS
+///   (<= 2.5 GB) and low-RAM Android (<= 4 GB / 32-bit) so low-end devices
+///   stay on the low-detail fast path with volumetric clouds off.
 /// - Native desktop: L21.
 pub fn max_auto_level() -> u8 {
     let base = max_auto_level_for(
@@ -294,7 +300,7 @@ pub fn max_auto_level_for(
     if is_wasm {
         if mobile_ui { 3 } else { 15 }
     } else if is_mobile_native {
-        if mobile_low_ram { 10 } else { 15 }
+        if mobile_low_ram { 6 } else { 15 }
     } else {
         MAX_LEVEL
     }
@@ -903,9 +909,10 @@ mod tests {
         assert!(!p15.depth_of_field());
         assert!(!p15.sun_rays());
 
-        // Low-RAM native mobile and mobile web keep their conservative caps
-        // for Automatic mode.
-        assert_eq!(max_auto_level_for(false, true, true, true), 10);
+        // Low-RAM native mobile stays at L6 (low-detail fast path, clouds off)
+        // and mobile web at L3 for Automatic mode.
+        assert_eq!(max_auto_level_for(false, true, true, true), 6);
+        assert!(!Profile::at(max_auto_level_for(false, true, true, true)).clouds());
         assert_eq!(max_auto_level_for(true, false, true, false), 3);
         assert_eq!(max_auto_level_for(false, false, false, false), 21);
     }
@@ -940,7 +947,7 @@ mod tests {
     #[test]
     fn particle_overdraw_budget_scales_monotonically_with_quality() {
         let mut prev = Profile::at(1).particle_overdraw_budget();
-        assert!(prev >= 16.0 && prev <= 40.0, "L1 overdraw budget out of range: {prev}");
+        assert!(prev >= 10.0 && prev <= 40.0, "L1 overdraw budget out of range: {prev}");
         for lvl in 2..=21 {
             let cur = Profile::at(lvl).particle_overdraw_budget();
             assert!(cur >= prev, "L{lvl} overdraw budget {cur} < L{} {prev}", lvl - 1);

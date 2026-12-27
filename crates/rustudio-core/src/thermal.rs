@@ -150,12 +150,14 @@ impl ThermalPressure {
 
     /// Optional 3D viewport native DPR ceiling under this thermal tier.
     /// UI/HUD remains at full native DPR; only the 3D scene target scales down.
+    /// Caps sit below Android's normal-RAM 1.25× base DPR so each thermal step
+    /// still reduces fillrate on Android as well as iOS.
     pub const fn render_dpr_cap(self) -> Option<f32> {
         match self {
             Self::Nominal | Self::Light => None,
-            Self::Moderate => Some(1.5),
-            Self::Severe => Some(1.25),
-            Self::Critical => Some(1.0),
+            Self::Moderate => Some(1.25),
+            Self::Severe => Some(1.0),
+            Self::Critical => Some(0.85),
         }
     }
 
@@ -772,9 +774,14 @@ mod tests {
         assert_eq!(ThermalPressure::Severe.fps_cap_for(ThermalStatus::Severe), Some(30.0));
         assert_eq!(ThermalPressure::Critical.fps_cap_for(ThermalStatus::Light), Some(30.0));
         assert_eq!(ThermalPressure::Nominal.render_dpr_cap(), None);
-        assert_eq!(ThermalPressure::Moderate.render_dpr_cap(), Some(1.5));
-        assert_eq!(ThermalPressure::Severe.render_dpr_cap(), Some(1.25));
-        assert_eq!(ThermalPressure::Critical.render_dpr_cap(), Some(1.0));
+        assert_eq!(ThermalPressure::Moderate.render_dpr_cap(), Some(1.25));
+        assert_eq!(ThermalPressure::Severe.render_dpr_cap(), Some(1.0));
+        assert_eq!(ThermalPressure::Critical.render_dpr_cap(), Some(0.85));
+        for pair in tiers.windows(2) {
+            let a = pair[0].render_dpr_cap().unwrap_or(f32::INFINITY);
+            let b = pair[1].render_dpr_cap().unwrap_or(f32::INFINITY);
+            assert!(a >= b, "thermal DPR caps must be monotonic");
+        }
     }
 
     #[test]
