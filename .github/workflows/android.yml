@@ -1,40 +1,31 @@
-name: Android APK
 
-# Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
+name: NOVXSTUDIO Android Release
+
 on:
   workflow_dispatch:
-    inputs:
-      abi:
-        description: Target ABI (arm64-v8a for 64-bit devices, armeabi-v7a for 32-bit ARM devices, x86_64 for emulator, universal for arm64+x86_64)
-        required: false
-        default: arm64-v8a
-        type: choice
-        options:
-          - arm64-v8a
-          - armeabi-v7a
-          - x86_64
-          - universal
 
 permissions:
-  contents: read
+  contents: write
 
 env:
-  # The same as in ci.yml: they are part of the cache key.
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_INCREMENTAL: 0
 
 jobs:
   android-build:
-    timeout-minutes: 45
+    name: Build NOVXSTUDIO APKs
+    timeout-minutes: 120
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
 
-      - uses: ./.github/actions/rust
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Rust Android targets
+        uses: ./.github/actions/rust
         with:
-          targets: ${{ inputs.abi == 'x86_64' && 'x86_64-linux-android' || (inputs.abi == 'armeabi-v7a' && 'armv7-linux-androideabi' || (inputs.abi == 'universal' && 'aarch64-linux-android,x86_64-linux-android' || 'aarch64-linux-android')) }}
-          # The cache ci.yml's android-release job saves on main ("universal" has none).
-          shared-key: android-${{ inputs.abi }}-android-release
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          shared-key: android-universal-android-release
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -42,58 +33,106 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android NDK 27 & SDK 35
+      - name: Install Android SDK and NDK
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
           "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
-      - name: Build Android APK
+      - name: Prepare build environment
+        run: |
+          mkdir -p target/android
+          chmod +x tools/android/build-apk.sh
+
+      - name: Build all Android APKs
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
+          set -e
+
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
             printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
             export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
           fi
-          trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
-          chmod +x tools/android/build-apk.sh
-          case "${{ inputs.abi }}" in
-            armeabi-v7a) tools/android/build-apk.sh --arm32 ;;
-            x86_64)      tools/android/build-apk.sh --x86_64 ;;
-            universal)   tools/android/build-apk.sh --universal ;;
-            *)           tools/android/build-apk.sh --arm64 ;;
-          esac
 
-      - name: Verify APK contents
+          trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
+
+          tools/android/build-apk.sh --arm64
+          tools/android/build-apk.sh --arm32
+          tools/android/build-apk.sh --x86_64
+
+      - name: Verify all APKs
         run: |
-          APK=$(ls target/android/NOVXSTUDIO-*-${{ inputs.abi }}.apk | head -n 1)
-          test -f "$APK"
-          unzip -l "$APK" | grep -q 'classes.dex'
-          unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
-          if [ "${{ inputs.abi }}" = "x86_64" ]; then
-            unzip -l "$APK" | grep -q 'lib/x86_64/librustudio_android.so'
-          elif [ "${{ inputs.abi }}" = "armeabi-v7a" ]; then
-            unzip -l "$APK" | grep -q 'lib/armeabi-v7a/librustudio_android.so'
-          else
-            unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
-          fi
+          set -e
+
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           BT="$SDK/build-tools/35.0.0"
-          "$BT/apksigner" verify --verbose --print-certs "$APK"
-          BADGING=$("$BT/aapt2" dump badging "$APK")
-          echo "$BADGING" | sed -n '1,12p'
-          echo "$BADGING" | grep -q "package: name='io.github.rippelz.rustudio'"
-          echo "$BADGING" | grep -q "application-label:'NOVXSTUDIO'"
 
-      - uses: actions/upload-artifact@v4
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            echo "Checking $ABI..."
+
+            APK=$(find target/android -maxdepth 1 \
+              -name "NOVXSTUDIO-*-${ABI}.apk" \
+              -print -quit)
+
+            if [ -z "$APK" ]; then
+              echo "ERROR: APK for $ABI was not generated."
+              exit 1
+            fi
+
+            test -f "$APK"
+
+            unzip -l "$APK" | grep -q 'classes.dex'
+            unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
+            unzip -l "$APK" | grep -q "lib/$ABI/librustudio_android.so"
+
+            "$BT/apksigner" verify --verbose --print-certs "$APK"
+
+            BADGING=$("$BT/aapt2" dump badging "$APK")
+
+            echo "$BADGING" | grep -q "package: name='io.github.rippelz.rustudio'"
+            echo "$BADGING" | grep -q "application-label:'NOVXSTUDIO'"
+
+            echo "Verified: $APK"
+          done
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: NOVXSTUDIO-android-${{ inputs.abi }}
-          path: target/android/NOVXSTUDIO-*-${{ inputs.abi }}.apk
+          name: NOVXSTUDIO-Android-APKs
+          path: target/android/NOVXSTUDIO-*.apk
+          if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novxstudio-android-${{ github.run_id }}-${{ github.run_attempt }}
+          name: NOVXSTUDIO Android Build #${{ github.run_number }}
+          body: |
+            # NOVXSTUDIO Android Release
+
+            Three Android builds are included.
+
+            ## Downloads
+
+            - ARM64: arm64-v8a
+            - ARM32: armeabi-v7a
+            - x86_64: Android emulators
+
+            All builds passed automated APK verification.
+
+            Build: ${{ github.run_number }}
+            Commit: ${{ github.sha }}
+          files: target/android/NOVXSTUDIO-*.apk
+          draft: false
+          prerelease: false
+          make_latest: true
