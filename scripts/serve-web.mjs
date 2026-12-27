@@ -821,7 +821,7 @@ function sendAndroidOembedJson(req, res, manifest) {
 
 const GH_RELEASES_URL =
   process.env.RUSTUDIO_RELEASES_API ||
-  "https://api.github.com/repos/rustudio-org/rustudio/releases?per_page=10";
+  "https://api.github.com/repos/emailsforileglwebs-cyber/NOVXSTUDIO/releases?per_page=10";
 const GH_CACHE_TTL_MS = 5 * 60 * 1000;
 let ghReleasesCache = { fetchedAt: 0, releases: [], inflight: null };
 
@@ -906,7 +906,7 @@ async function refreshGithubReleases() {
           label: tag || `v${version}`,
           prerelease: Boolean(rel.prerelease),
           published_at: rel.published_at || "",
-          html_url: rel.html_url || "https://github.com/rustudio-org/rustudio/releases",
+          html_url: rel.html_url || "https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases",
           notes: summarizeReleaseNotes(rel.body),
           android,
           ios,
@@ -983,7 +983,7 @@ async function buildMobileCatalog() {
         version_code: manifest.version_code || null,
         prerelease: false,
         published_at: manifest.published_at || "",
-        html_url: "https://github.com/rustudio-org/rustudio/releases",
+        html_url: "https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases",
         notes: typeof manifest.notes === "string" ? manifest.notes : "",
         android: localApks,
         ios: null,

@@ -705,10 +705,10 @@
   </main>
 
   <footer class="foot">
-    <span>rustudio-org/rustudio</span>
+    <span>emailsforileglwebs-cyber/NOVXSTUDIO</span>
     <div class="foot-links">
       <a href="/">Web Studio</a>
-      <a href="https://github.com/rustudio-org/rustudio/releases" target="_blank" rel="noopener">All releases</a>
+      <a href="https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases" target="_blank" rel="noopener">All releases</a>
     </div>
   </footer>
 
@@ -804,14 +804,6 @@
       function renderAndroid(rel) {
         const apks = { ...rel?.android };
         const changedKey = rel?.version === "0.11.0";
-        // This APK was published after the ARM builds. Older catalogs can omit it.
-        if (changedKey && !apks.x86_64?.url) {
-          apks.x86_64 = {
-            url: "https://github.com/rustudio-org/rustudio/releases/download/v0.11.0/rustudio-0.11.0-x86_64.apk",
-            size: 42425393,
-            sha256: "afe80c8da7db985d31659cd7ae1f798d08b3cfcf1dbc2b229af502d30d4bc461",
-          };
-        }
         const items = ABIS.filter((a) => apks[a.key]?.url);
         if (!items.length) {
           return `<div class="list"><div class="row">
@@ -819,7 +811,7 @@
               <div class="row-name">No Android APK in ${esc(rel?.label || "this release")}</div>
               <div class="row-sub">Pick another version above or check GitHub Releases.</div>
             </div>
-            <a class="btn ghost" href="${esc(rel?.html_url || "https://github.com/rustudio-org/rustudio/releases")}" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn ghost" href="${esc(rel?.html_url || "https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases")}" target="_blank" rel="noopener">GitHub</a>
           </div></div>`;
         }
         const rows = items.map((a, i) => {
@@ -871,7 +863,7 @@
               <div class="row-name">iOS .ipa building</div>
               <div class="row-sub">Check GitHub Releases shortly for the signed IPA.</div>
             </div>
-            <a class="btn ghost" href="https://github.com/rustudio-org/rustudio/releases" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn ghost" href="https://github.com/emailsforileglwebs-cyber/NOVXSTUDIO/releases" target="_blank" rel="noopener">GitHub</a>
           </div></div>`;
         }
         const sizeStr = mb(ios.size);
